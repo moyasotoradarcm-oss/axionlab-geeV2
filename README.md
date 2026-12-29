@@ -3,6 +3,11 @@
 Proyecto de monitoreo geoespacial para la ruta completa:
 **Faena Los Bronces / Río San Francisco (Lo Barnechea) → Río Mapocho (urbano y riego) → Confluencia El Monte / Río Maipo → Desembocadura / Santuario Humedal Río Maipo y Ojos de Mar → Borde costero norte** (`Lon -72.00° a -70.18°`).
 
+## Enlaces en vivo
+
+- **Datos satelitales reales (Google Earth Engine App):** https://axionlabcrm.projects.earthengine.app/view/axionlab-cuenca-maipo
+- **Visor web interactivo (GitHub Pages):** https://moyasotoradarcm-oss.github.io/axionlab-geeV2/
+
 ## Archivos del proyecto
 
 | Archivo | Lenguaje | Para qué sirve |

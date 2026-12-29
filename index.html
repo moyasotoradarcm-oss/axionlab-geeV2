@@ -261,7 +261,12 @@
           </div>
           <h1>Axionlab · Ruta Cuenca San Francisco → Mapocho → Maipo → Estuario y Borde Costero Norte</h1>
         </div>
-        <button id="resetAllBtn" type="button" class="btn">Restablecer vista</button>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+          <a href="https://axionlabcrm.projects.earthengine.app/view/axionlab-cuenca-maipo" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">
+            🛰️ Ver datos satelitales reales (GEE App) ↗
+          </a>
+          <button id="resetAllBtn" type="button" class="btn">Restablecer vista</button>
+        </div>
       </div>
       <nav class="tramos" aria-label="Saltos por tramo">
         <button data-tramo="full" class="btn tramo-btn active">Ruta completa</button>
@@ -389,7 +394,7 @@
             <h3>⚠ Dónde está la mayor incertidumbre ahora</h3>
             <p><strong>Napas y suelos de riego:</strong> parte del agua del sistema se deriva a canales de riego y puede infiltrarse o acumularse en suelos y sedimentos antes de llegar al mar.</p>
             <p><strong>Monitoreo marino:</strong> el alcance exacto en el estuario (Humedal Río Maipo / Ojos de Mar) y la costa norte depende de los muestreos oficiales pendientes en agua, sedimentos y fauna.</p>
-            <p>Los mapas base (Mapa, Relieve y Satelital) son reales; las capas de turbidez y pluma en esta vista web son simulaciones de referencia. Para datos satelitales reales de Sentinel-2 SR, JRC GSW y Dynamic World, ejecuta <code class="mono">main.js</code> en Google Earth Engine.</p>
+            <p>Los mapas base (Mapa, Relieve y Satelital) son reales; las capas de turbidez y pluma en esta vista web son simulaciones de referencia. Para datos satelitales reales de Sentinel-2 SR, JRC GSW y Dynamic World, abre la <a href="https://axionlabcrm.projects.earthengine.app/view/axionlab-cuenca-maipo" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;font-weight:600">GEE App en vivo ↗</a> o ejecuta <code class="mono">main.js</code> en Google Earth Engine.</p>
           </div>
         </section>
       </aside>
