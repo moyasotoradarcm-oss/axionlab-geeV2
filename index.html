@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Axionlab · Monitor Cuenca San Francisco – Mapocho – Maipo – Costa (V3.1)</title>
+  <!-- Leaflet CSS (mapa real con teselas Satelital, Relieve y Mapa) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111c33;
+      --surface: #172542;
+      --border: #263656;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #e11d48;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .muted { color: var(--muted); font-size: 12px; }
+    h1 { margin: 6px 0 0; font-size: 17px; font-weight: 650; line-height: 1.3; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+    .btn:hover { background: #1e3157; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .tramos {
+      margin-top: 10px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .tramo-btn { white-space: nowrap; flex-shrink: 0; }
+    .tramo-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      min-height: 0;
+    }
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    main {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .zoom-group { display: flex; align-items: center; gap: 7px; }
+    .zoom-btn {
+      width: 28px; height: 28px; border-radius: 6px;
+      border: 1px solid #94a3b8; background: #fff; color: #0f172a;
+      font-weight: 700; font-size: 15px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .zoom-btn:hover { background: #e2e8f0; }
+    input[type="range"] { accent-color: #3b82f6; }
+    .pill-val {
+      padding: 2px 7px; border-radius: 6px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-weight: 600; min-width: 46px; text-align: center;
+    }
+    .date-pill {
+      padding: 3px 9px; border-radius: 6px; font-weight: 600;
+      background: rgba(37, 99, 235, 0.2); color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+    .map-wrap { position: relative; height: 540px; width: 100%; background: #0a192f; }
+    #map { width: 100%; height: 100%; z-index: 1; }
+
+    /* 3-way Basemap View Switcher */
+    .view-switcher {
+      position: absolute; top: 12px; left: 12px; z-index: 500;
+      display: flex; gap: 4px; padding: 4px; border-radius: 9px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.8);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+      backdrop-filter: blur(8px);
+    }
+    .view-tab {
+      border: none; background: transparent; color: #334155;
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: background 120ms ease, color 120ms ease;
+    }
+    .view-tab:hover { background: #e2e8f0; color: #0f172a; }
+    .view-tab.active { background: #0f172a; color: #ffffff; }
+
+    /* Floating Legend */
+    .legend {
+      position: absolute; top: 12px; right: 12px; z-index: 500;
+      background: rgba(15, 23, 42, 0.86); color: #f1f5f9;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 9px; padding: 9px 11px; font-size: 12px;
+      backdrop-filter: blur(6px); max-width: 235px;
+    }
+    .legend-title { font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+    .legend-row { display: flex; align-items: center; gap: 7px; margin-top: 4px; }
+    .swatch { width: 12px; height: 10px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+
+    /* Point Inspector Card */
+    .point-card {
+      position: absolute; bottom: 14px; left: 12px; z-index: 500;
+      max-width: 340px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.96); color: #0f172a;
+      border: 1px solid #cbd5e1; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+      padding: 12px; font-size: 12px;
+    }
+    .point-card.hidden { display: none; }
+    .point-card h3 { margin: 5px 0 4px; font-size: 14px; }
+    .point-metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;
+    }
+    .metric-lbl { font-size: 11px; color: #64748b; }
+    .metric-val { font-weight: 700; margin-top: 2px; }
+
+    /* Timeline */
+    .timeline-card { padding: 14px; }
+    .timeline-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .timeline-head h2 { margin: 0; font-size: 14px; }
+    .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .slider-row input { flex: 1; }
+    .chart-wrap { width: 100%; overflow-x: auto; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .line-swatch { width: 14px; height: 2px; display: inline-block; }
+
+    /* Sidebar */
+    aside {
+      background: var(--card);
+      border-left: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    @media (max-width: 1024px) {
+      aside { border-left: none; border-top: 1px solid var(--border); }
+    }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .sec-head h2 { margin: 0; font-size: 14px; }
+    .link-btn { background: none; border: none; color: #60a5fa; font-size: 12px; cursor: pointer; padding: 0; }
+    .link-btn:hover { text-decoration: underline; }
+    .layer-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; margin-bottom: 5px; border-radius: 7px;
+      background: var(--bg); border: 1px solid var(--border); font-size: 12px; cursor: pointer;
+    }
+    .layer-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .layer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .points-list { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .pt-btn {
+      width: 100%; text-align: left; padding: 6px 8px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; cursor: pointer;
+    }
+    .pt-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .pt-num {
+      width: 20px; height: 20px; border-radius: 50%; background: var(--danger); color: #fff;
+      font-weight: 700; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .uncertainty-box {
+      border-radius: 10px; padding: 12px; font-size: 12px; line-height: 1.5;
+      background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.42);
+    }
+    .uncertainty-box h3 { margin: 0 0 6px; font-size: 13px; color: #fcd34d; }
+    .uncertainty-box p { margin: 0 0 7px; }
+    .uncertainty-box p:last-child { margin-bottom: 0; color: var(--muted); padding-top: 6px; border-top: 1px solid rgba(245,158,11,0.22); }
+
+    /* Custom numbered Leaflet markers */
+    .ax-marker {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: #0f172a; color: #fff; border: 2px solid #fff;
+      font-weight: 700; font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+    .ax-marker.selected {
+      background: #e11d48; width: 28px; height: 28px; font-size: 12px;
+      box-shadow: 0 0 0 5px rgba(225, 29, 72, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 640px) {
+      .legend { display: none; }
+      .map-wrap { height: 430px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="header-top">
+        <div>
+          <div class="badge-row">
+            <span class="badge"><span class="badge-dot"></span>Web Interactiva V3.1 · Mapas Reales + Capas Simuladas</span>
+            <span class="muted mono">Lon -72.00° a -70.18° · Pacífico → Cordillera</span>
+          </div>
+          <h1>Axionlab · Ruta Cuenca San Francisco → Mapocho → Maipo → Estuario y Borde Costero Norte</h1>
+        </div>
+        <button id="resetAllBtn" type="button" class="btn">Restablecer vista</button>
+      </div>
+      <nav class="tramos" aria-label="Saltos por tramo">
+        <button data-tramo="full" class="btn tramo-btn active">Ruta completa</button>
+        <button data-tramo="t1" class="btn tramo-btn">1. Faena / San Francisco</button>
+        <button data-tramo="t2" class="btn tramo-btn">2. Mapocho urbano / riego</button>
+        <button data-tramo="t3" class="btn tramo-btn">3. El Monte / Maipo</button>
+        <button data-tramo="t4" class="btn tramo-btn">4. Estuario / Ojos de Mar</button>
+        <button data-tramo="t5" class="btn tramo-btn">5. Costa norte</button>
+      </nav>
+    </header>
+
+    <div class="workspace">
+      <main>
+        <section class="card">
+          <div class="map-toolbar">
+            <div class="zoom-group">
+              <span class="muted" style="font-weight:600">Zoom:</span>
+              <button id="barZoomOut" type="button" class="zoom-btn" aria-label="Alejar">−</button>
+              <input id="zoomSlider" type="range" min="7" max="15" step="1" value="9" style="width:130px" aria-label="Nivel de zoom" />
+              <button id="barZoomIn" type="button" class="zoom-btn" aria-label="Acercar">+</button>
+              <span id="zoomReadout" class="pill-val mono">Z9</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+              <span id="cursorCoords" class="muted mono">Lat -33.48°, Lon -71.09°</span>
+              <span id="activeDateBadge" class="date-pill">2026-12-22 · Post-evento</span>
+            </div>
+          </div>
+
+          <div class="map-wrap">
+            <div id="map"></div>
+
+            <!-- 3 Visiones Reales: Mapa / Relieve / Satelital -->
+            <div class="view-switcher" role="tablist" aria-label="Visión del mapa base">
+              <button type="button" role="tab" data-basemap="mapa" class="view-tab">Mapa</button>
+              <button type="button" role="tab" data-basemap="relieve" class="view-tab">Relieve</button>
+              <button type="button" role="tab" data-basemap="satelital" class="view-tab active">Satelital</button>
+            </div>
+
+            <div class="legend">
+              <div class="legend-title">
+                <span>Simbología</span>
+                <span id="legendModeTag" class="mono" style="color:#7dd3fc;font-size:11px">Satelital</span>
+              </div>
+              <div class="legend-row"><span class="swatch" style="background:#e11d48;height:4px"></span><span>Ruta del evento (ref.)</span></div>
+              <div class="legend-row"><span class="swatch" style="background:linear-gradient(90deg,#f59e0b,#dc2626)"></span><span>Anomalía NDTI (turbidez)</span></div>
+              <div class="legend-row"><span class="swatch" style="background:rgba(6,182,212,0.75)"></span><span>Sedimentos marinos (B4)</span></div>
+              <div class="legend-row"><span class="swatch" style="background:rgba(59,130,246,0.65)"></span><span>Agua / Inundación JRC</span></div>
+              <div class="legend-row"><span class="swatch" style="background:rgba(132,204,22,0.65)"></span><span>Riego agrícola (DW crops)</span></div>
+              <div class="legend-row"><span class="swatch" style="background:rgba(16,185,129,0.75)"></span><span>Humedales / Veg. inundable</span></div>
+            </div>
+
+            <div id="pointCard" class="point-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                <div>
+                  <span id="ptBadge" style="display:inline-block;padding:2px 6px;border-radius:5px;background:#dbeafe;color:#1e40af;font-weight:700;font-size:11px">Punto 9 · Estuario</span>
+                  <h3 id="ptTitle">Desembocadura / Estuario del Maipo</h3>
+                </div>
+                <button id="closePointCard" type="button" style="border:none;background:none;cursor:pointer;font-weight:700;color:#64748b">✕</button>
+              </div>
+              <p id="ptDesc" style="margin:4px 0 0;color:#334155;line-height:1.45"></p>
+              <div class="point-metrics mono">
+                <div><div class="metric-lbl">Anomalía NDTI</div><div id="ptNdti" class="metric-val" style="color:#b45309">+0.27</div></div>
+                <div><div class="metric-lbl">Sedim. B4</div><div id="ptSed" class="metric-val" style="color:#0e7490">0.21</div></div>
+                <div><div class="metric-lbl">Coords</div><div id="ptCoord" class="metric-val">-33.63, -71.63</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card timeline-card">
+          <div class="timeline-head">
+            <div>
+              <h2>Línea de tiempo Pre / Post Evento · Anomalía NDTI y Sedimentos</h2>
+              <div class="muted">Línea base pre-evento: <span class="mono">2026-09-01</span> a <span class="mono">2026-11-18</span> · Haz clic en el gráfico para saltar a esa fecha.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <button id="playTimelineBtn" type="button" class="btn btn-primary">▶ Reproducir</button>
+              <span id="timelinePhaseTag" class="badge" style="background:rgba(225,29,72,0.16);color:#fda4af;border-color:rgba(225,29,72,0.35)">Alerta costera</span>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <span class="muted mono">01 Sep</span>
+            <input id="dateSlider" type="range" min="0" max="15" step="1" value="13" aria-label="Seleccionar fecha" />
+            <span class="muted mono">28 Dic</span>
+          </div>
+
+          <div class="chart-wrap">
+            <svg id="timelineSvg" viewBox="0 0 820 175" style="width:100%;min-width:540px;height:175px;display:block"></svg>
+          </div>
+
+          <div class="chart-legend">
+            <span><i class="line-swatch" style="background:#ef4444"></i>San Francisco / Faena</span>
+            <span><i class="line-swatch" style="background:#f59e0b"></i>Mapocho urbano / riego</span>
+            <span><i class="line-swatch" style="background:#8b5cf6"></i>Maipo / El Monte</span>
+            <span><i class="line-swatch" style="background:#06b6d4"></i>Estuario / Sedimentos B4</span>
+            <span><i class="line-swatch" style="background:#e11d48;width:2px;height:12px"></i>Corte Evento (22 Nov)</span>
+          </div>
+        </section>
+      </main>
+
+      <aside>
+        <section>
+          <div class="sec-head">
+            <h2>Capas de información</h2>
+            <div style="display:flex;gap:8px">
+              <button id="allLayersOn" type="button" class="link-btn">Todas</button>
+              <span class="muted">·</span>
+              <button id="coreLayersOnly" type="button" class="link-btn">Esenciales</button>
+            </div>
+          </div>
+          <div id="layersList"></div>
+        </section>
+
+        <section style="padding-top:12px;border-top:1px solid var(--border)">
+          <div class="sec-head">
+            <h2>12 Puntos clave de la ruta</h2>
+            <span class="muted">Clic para centrar</span>
+          </div>
+          <div id="pointsList" class="points-list"></div>
+        </section>
+
+        <section style="padding-top:12px;border-top:1px solid var(--border)">
+          <div class="uncertainty-box">
+            <h3>⚠ Dónde está la mayor incertidumbre ahora</h3>
+            <p><strong>Napas y suelos de riego:</strong> parte del agua del sistema se deriva a canales de riego y puede infiltrarse o acumularse en suelos y sedimentos antes de llegar al mar.</p>
+            <p><strong>Monitoreo marino:</strong> el alcance exacto en el estuario (Humedal Río Maipo / Ojos de Mar) y la costa norte depende de los muestreos oficiales pendientes en agua, sedimentos y fauna.</p>
+            <p>Los mapas base (Mapa, Relieve y Satelital) son reales; las capas de turbidez y pluma en esta vista web son simulaciones de referencia. Para datos satelitales reales de Sentinel-2 SR, JRC GSW y Dynamic World, ejecuta <code class="mono">main.js</code> en Google Earth Engine.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // 1. Inicializar mapa Leaflet (sin botones flotantes + / -, controlados desde barra superior)
+      const map = L.map('map', {
+        center: [-33.48, -71.09],
+        zoom: 9,
+        minZoom: 7,
+        maxZoom: 15,
+        zoomControl: false
+      });
+
+      L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
+
+      // 3 Visiones de mapas base reales
+      const BASEMAPS = {
+        mapa: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }),
+        relieve: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+          maxZoom: 17,
+          attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'
+        }),
+        satelital: L.layerGroup([
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 18,
+            attribution: 'Tiles &copy; Esri &mdash; Maxar, Earthstar Geographics'
+          }),
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 18,
+            opacity: 0.85
+          })
+        ])
+      };
+
+      let activeBasemap = 'satelital';
+      BASEMAPS[activeBasemap].addTo(map);
+
+      // 2. Datos de tramos, 12 puntos y línea de tiempo
+      const TRAMOS = {
+        full: { center: [-33.48, -71.09], zoom: 9 },
+        t1:   { center: [-33.27, -70.38], zoom: 12 },
+        t2:   { center: [-33.48, -70.71], zoom: 11 },
+        t3:   { center: [-33.71, -71.22], zoom: 11 },
+        t4:   { center: [-33.625, -71.615], zoom: 13 },
+        t5:   { center: [-33.44, -71.67], zoom: 11 }
+      };
+
+      const TIMELINE = [
+        { date: '2026-09-05', label: '05 Sep', phase: 'pre',   sf: 0.01, mapocho: 0.02, maipo: 0.02, estuario: 0.02, plume: 0.04, note: 'Línea base pre-evento · aguas claras' },
+        { date: '2026-09-20', label: '20 Sep', phase: 'pre',   sf: 0.00, mapocho: 0.01, maipo: 0.03, estuario: 0.03, plume: 0.05, note: 'Línea base pre-evento · deshielo inicial' },
+        { date: '2026-10-05', label: '05 Oct', phase: 'pre',   sf: 0.02, mapocho: 0.02, maipo: 0.02, estuario: 0.02, plume: 0.05, note: 'Línea base pre-evento · caudal estable' },
+        { date: '2026-10-20', label: '20 Oct', phase: 'pre',   sf: 0.01, mapocho: 0.03, maipo: 0.03, estuario: 0.04, plume: 0.06, note: 'Línea base pre-evento · operación normal' },
+        { date: '2026-11-04', label: '04 Nov', phase: 'pre',   sf: 0.02, mapocho: 0.02, maipo: 0.03, estuario: 0.03, plume: 0.05, note: 'Línea base pre-evento' },
+        { date: '2026-11-18', label: '18 Nov', phase: 'pre',   sf: 0.02, mapocho: 0.03, maipo: 0.03, estuario: 0.03, plume: 0.05, note: 'Fin de ventana línea base (18 Nov)' },
+        { date: '2026-11-22', label: '22 Nov', phase: 'event', sf: 0.34, mapocho: 0.14, maipo: 0.04, estuario: 0.03, plume: 0.06, note: 'Inicio descargas en Río San Francisco' },
+        { date: '2026-11-26', label: '26 Nov', phase: 'post',  sf: 0.42, mapocho: 0.31, maipo: 0.10, estuario: 0.05, plume: 0.08, note: 'Pulso de turbidez cruza Mapocho urbano' },
+        { date: '2026-12-01', label: '01 Dic', phase: 'post',  sf: 0.36, mapocho: 0.35, maipo: 0.21, estuario: 0.09, plume: 0.13, note: 'Ingreso sostenido al Río Maipo en El Monte' },
+        { date: '2026-12-06', label: '06 Dic', phase: 'post',  sf: 0.30, mapocho: 0.32, maipo: 0.27, estuario: 0.16, plume: 0.24, note: 'Llegada de turbidez al estuario del Maipo' },
+        { date: '2026-12-11', label: '11 Dic', phase: 'post',  sf: 0.25, mapocho: 0.28, maipo: 0.26, estuario: 0.22, plume: 0.42, note: 'Pluma de sedimentos en Humedal / Ojos de Mar' },
+        { date: '2026-12-16', label: '16 Dic', phase: 'post',  sf: 0.22, mapocho: 0.25, maipo: 0.24, estuario: 0.25, plume: 0.62, note: 'Deriva costera hacia Cartagena / El Tabo' },
+        { date: '2026-12-20', label: '20 Dic', phase: 'post',  sf: 0.20, mapocho: 0.22, maipo: 0.23, estuario: 0.26, plume: 0.78, note: 'Pluma marina extendida por litoral norte' },
+        { date: '2026-12-22', label: '22 Dic', phase: 'post',  sf: 0.18, mapocho: 0.21, maipo: 0.22, estuario: 0.27, plume: 0.88, note: 'Alerta costera y vigilancia de sedimentos' },
+        { date: '2026-12-25', label: '25 Dic', phase: 'post',  sf: 0.15, mapocho: 0.19, maipo: 0.20, estuario: 0.24, plume: 0.94, note: 'Dispersión costera norte + sedimentación' },
+        { date: '2026-12-28', label: '28 Dic', phase: 'post',  sf: 0.13, mapocho: 0.16, maipo: 0.18, estuario: 0.21, plume: 0.98, note: 'Monitoreo pendiente en agua, sedimentos y fauna' }
+      ];
+      const EVENT_INDEX = 6;
+      let activeDateIdx = 13;
+      let playTimer = null;
+
+      const KEY_POINTS = [
+        { id: 1,  name: 'Faena Los Bronces', zone: 'sf', lat: -33.145, lon: -70.285, badge: 'Origen · Faena', desc: 'Sector cordillerano en Lo Barnechea donde se originaron las descargas y derrames desde fines de noviembre de 2026.' },
+        { id: 2,  name: 'Río / Estero San Francisco', zone: 'sf', lat: -33.245, lon: -70.355, badge: 'Tramo 1 · Cordillera', desc: 'Cauce receptor directo en Lo Barnechea con alta pendiente y arrastre de sedimentos.' },
+        { id: 3,  name: 'Unión San Francisco + Molina', zone: 'sf', lat: -33.368, lon: -70.445, badge: 'Nacimiento Mapocho', desc: 'Confluencia que forma el río Mapocho.' },
+        { id: 4,  name: 'Captación AP / Entrada Urbana', zone: 'mapocho', lat: -33.372, lon: -70.515, badge: 'Agua potable', desc: 'Zona de captación de agua potable en el borde oriente de la Región Metropolitana.' },
+        { id: 5,  name: 'Río Mapocho Urbano (Santiago)', zone: 'mapocho', lat: -33.432, lon: -70.650, badge: 'Tramo 2 · Urbano', desc: 'Cruce principal del río Mapocho por el área urbana de Santiago.' },
+        { id: 6,  name: 'Canales de Riego / Agrícola', zone: 'mapocho', lat: -33.585, lon: -70.825, badge: 'Riego · Incertidumbre', desc: 'Sector agrícola con derivaciones a canales de riego y potencial infiltración en napas y suelos.' },
+        { id: 7,  name: 'Confluencia Mapocho–Maipo (El Monte)', zone: 'maipo', lat: -33.695, lon: -70.985, badge: 'Tramo 3 · Confluencia', desc: 'Unión de ambos caudales en el sector de El Monte.' },
+        { id: 8,  name: 'Valle del Maipo (Melipilla)', zone: 'maipo', lat: -33.735, lon: -71.260, badge: 'Llanura aluvial', desc: 'Tramo medio-bajo con llanura aluvial (SRTM < 5°) y uso agrícola.' },
+        { id: 9,  name: 'Desembocadura / Estuario del Maipo', zone: 'estuario', lat: -33.628, lon: -71.630, badge: 'Tramo 4 · Estuario', desc: 'Entre San Antonio (ribera norte) y Santo Domingo (ribera sur).' },
+        { id: 10, name: 'Santuario Humedal Río Maipo', zone: 'estuario', lat: -33.638, lon: -71.622, badge: 'Santuario Naturaleza', desc: 'Ecosistema protegido clave para aves migratorias.' },
+        { id: 11, name: 'Lagunas de Llolleo / Ojos de Mar', zone: 'estuario', lat: -33.612, lon: -71.618, badge: 'Humedales asociados', desc: 'Sistema de lagunas costeras al norte de la desembocadura.' },
+        { id: 12, name: 'Deriva Costa Norte (Pluma marina)', zone: 'estuario', lat: -33.465, lon: -71.685, badge: 'Tramo 5 · Costa norte', desc: 'Potencial transporte de sedimentos y metales hacia el norte con la corriente costera.' }
+      ];
+      let selectedPointId = 9;
+
+      // Geometrías [lat, lon] para Leaflet
+      const ROUTE_SEGS = [
+        { zone: 'sf',      pts: [[-33.145,-70.285],[-33.19,-70.31],[-33.245,-70.355],[-33.31,-70.40],[-33.368,-70.445]] },
+        { zone: 'mapocho', pts: [[-33.368,-70.445],[-33.372,-70.515],[-33.395,-70.58],[-33.432,-70.65],[-33.44,-70.74],[-33.505,-70.79],[-33.585,-70.825],[-33.662,-70.92],[-33.695,-70.985]] },
+        { zone: 'maipo',   pts: [[-33.695,-70.985],[-33.71,-71.10],[-33.72,-71.21],[-33.745,-71.32],[-33.73,-71.43],[-33.685,-71.53],[-33.635,-71.622],[-33.628,-71.632]] }
+      ];
+      const DRIFT_PTS = [
+        [-33.625,-71.645],[-33.585,-71.685],[-33.525,-71.715],[-33.455,-71.745],[-33.375,-71.765],[-33.285,-71.770],[-33.190,-71.755]
+      ];
+      const HYDRO_SEGS = [
+        [[-33.30,-70.21],[-33.34,-70.30],[-33.368,-70.445]],
+        [[-33.86,-70.18],[-33.73,-70.29],[-33.64,-70.355],[-33.60,-70.48],[-33.63,-70.57],[-33.71,-70.72],[-33.745,-70.89],[-33.695,-70.985]],
+        [[-33.28,-71.05],[-33.46,-71.15],[-33.60,-71.23],[-33.742,-71.315]],
+        [[-33.94,-70.70],[-33.84,-70.74],[-33.75,-70.80]]
+      ];
+      const CROPS_POLYS = [
+        [[-33.48,-70.78],[-33.52,-70.89],[-33.66,-70.98],[-33.72,-70.86],[-33.62,-70.76]],
+        [[-33.65,-70.95],[-33.64,-71.16],[-33.68,-71.36],[-33.77,-71.44],[-33.80,-71.20],[-33.75,-70.96]],
+        [[-33.64,-70.62],[-33.67,-70.84],[-33.83,-70.88],[-33.86,-70.68]],
+        [[-33.66,-71.38],[-33.62,-71.56],[-33.72,-71.58],[-33.76,-71.42]]
+      ];
+      const FLOOD_POLYS = [
+        [[-33.42,-70.74],[-33.44,-70.81],[-33.59,-70.87],[-33.68,-71.02],[-33.73,-70.97],[-33.62,-70.80]],
+        [[-33.68,-70.97],[-33.70,-71.24],[-33.71,-71.45],[-33.61,-71.63],[-33.66,-71.63],[-33.76,-71.44],[-33.76,-71.20]]
+      ];
+      const WETLANDS_DATA = [
+        { lat: -33.636, lon: -71.622, r: 1600, name: 'Santuario Humedal Río Maipo' },
+        { lat: -33.612, lon: -71.616, r: 950,  name: 'Lagunas de Llolleo / Ojos de Mar' },
+        { lat: -33.548, lon: -71.602, r: 750,  name: 'Humedal Cartagena' },
+        { lat: -33.775, lon: -71.718, r: 1800, name: 'Humedal El Yali' }
+      ];
+
+      // 3. Grupos de capas Leaflet
+      const LAYERS_DEF = [
+        { id: 'route',     label: 'Ruta del evento + 12 puntos clave',        source: 'Vector ref.',       color: '#e11d48', on: true,  core: true },
+        { id: 'ndti',      label: 'Anomalía NDTI (turbidez vs base)',         source: 'Sentinel-2 SR',     color: '#f59e0b', on: true,  core: true },
+        { id: 'sediments', label: 'Sedimentos marinos / estuario (B4)',       source: 'Sentinel-2 B4',     color: '#06b6d4', on: true,  core: true },
+        { id: 'drift',     label: 'Deriva costera hacia el norte',            source: 'Corriente litoral', color: '#38bdf8', on: true,  core: true },
+        { id: 'waterHist', label: 'Agua histórica (occurrence)',              source: 'JRC GSW v1.4',      color: '#2563eb', on: true,  core: false },
+        { id: 'ndwi',      label: 'Agua superficial (NDWI)',                  source: 'Sentinel-2 NDWI',   color: '#0ea5e9', on: true,  core: true },
+        { id: 'flood',     label: 'Inundaciones (max_extent) y llanura < 5°', source: 'JRC + SRTM',        color: '#6366f1', on: true,  core: false },
+        { id: 'crops',     label: 'Suelos agrícolas y riego (crops)',         source: 'Dynamic World v1',  color: '#84cc16', on: true,  core: false },
+        { id: 'wetlands',  label: 'Humedales / veg. inundable',               source: 'DW flooded_veg',    color: '#10b981', on: true,  core: true },
+        { id: 'hydro',     label: 'Red hidrográfica secundaria',              source: 'HydroSHEDS',        color: '#60a5fa', on: true,  core: false }
+      ];
+
+      const groups = {};
+      const layerState = {};
+      LAYERS_DEF.forEach(l => {
+        groups[l.id] = L.layerGroup().addTo(map);
+        layerState[l.id] = l.on;
+      });
+
+      // Poblar capas estáticas
+      CROPS_POLYS.forEach(p => L.polygon(p, { color: '#84cc16', weight: 1, fillColor: '#84cc16', fillOpacity: 0.22 }).addTo(groups.crops));
+      FLOOD_POLYS.forEach(p => L.polygon(p, { color: '#6366f1', weight: 1, fillColor: '#6366f1', fillOpacity: 0.22 }).addTo(groups.flood));
+      HYDRO_SEGS.forEach(l => L.polyline(l, { color: '#60a5fa', weight: 2, opacity: 0.75 }).addTo(groups.hydro));
+      ROUTE_SEGS.forEach(s => {
+        L.polyline(s.pts, { color: '#2563eb', weight: 8, opacity: 0.35 }).addTo(groups.waterHist);
+        L.polyline(s.pts, { color: '#0ea5e9', weight: 3.5, opacity: 0.85 }).addTo(groups.ndwi);
+      });
+      WETLANDS_DATA.forEach(w => {
+        L.circle([w.lat, w.lon], { radius: w.r, color: '#10b981', weight: 1.5, fillColor: '#10b981', fillOpacity: 0.42 })
+          .bindTooltip(w.name)
+          .addTo(groups.wetlands);
+      });
+      L.polyline(DRIFT_PTS, { color: '#38bdf8', weight: 2.5, dashArray: '8 6', opacity: 0.9 }).addTo(groups.drift);
+
+      // Marcadores de los 12 puntos clave
+      const markers = {};
+      function buildRouteAndMarkers() {
+        groups.route.clearLayers();
+        ROUTE_SEGS.forEach(s => {
+          L.polyline(s.pts, { color: '#e11d48', weight: 3, dashArray: '8 5', opacity: 0.95 }).addTo(groups.route);
+        });
+        KEY_POINTS.forEach(pt => {
+          const isSel = pt.id === selectedPointId;
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="ax-marker ${isSel ? 'selected' : ''}">${pt.id}</div>`,
+            iconSize: isSel ? [28, 28] : [24, 24],
+            iconAnchor: isSel ? [14, 14] : [12, 12]
+          });
+          const m = L.marker([pt.lat, pt.lon], { icon }).addTo(groups.route);
+          m.bindTooltip(`${pt.id}. ${pt.name}`, { direction: 'top', offset: [0, -10] });
+          m.on('click', () => {
+            selectedPointId = pt.id;
+            updatePointCard();
+            buildRouteAndMarkers();
+          });
+          markers[pt.id] = m;
+        });
+      }
+
+      function ndtiColor(val) {
+        if (val < 0.06) return '#38bdf8';
+        if (val < 0.14) return '#f59e0b';
+        if (val < 0.24) return '#ea580c';
+        return '#dc2626';
+      }
+
+      // Actualizar capas dinámicas (NDTI y sedimentos B4 según fecha)
+      function updateDynamicLayers() {
+        const frame = TIMELINE[activeDateIdx];
+        groups.ndti.clearLayers();
+        ROUTE_SEGS.forEach(s => {
+          const v = frame[s.zone];
+          L.polyline(s.pts, {
+            color: ndtiColor(v),
+            weight: 6 + v * 34,
+            opacity: v < 0.06 ? 0.25 : 0.62,
+            lineCap: 'round'
+          }).addTo(groups.ndti);
+        });
+
+        groups.sediments.clearLayers();
+        const strength = frame.plume;
+        L.circle([-33.628, -71.635], {
+          radius: 1800 + strength * 6500,
+          color: 'transparent',
+          fillColor: '#06b6d4',
+          fillOpacity: 0.18 + strength * 0.42
+        }).addTo(groups.sediments);
+        L.circle([-33.628, -71.635], {
+          radius: 900 + strength * 2800,
+          color: 'transparent',
+          fillColor: '#f59e0b',
+          fillOpacity: 0.18 + strength * 0.42
+        }).addTo(groups.sediments);
+
+        if (strength > 0.12) {
+          const cnt = Math.max(2, Math.round(DRIFT_PTS.length * Math.min(1, strength * 1.05)));
+          const sub = DRIFT_PTS.slice(0, cnt);
+          L.polyline(sub, { color: '#06b6d4', weight: 18 + strength * 18, opacity: 0.28 + strength * 0.25, lineCap: 'round' }).addTo(groups.sediments);
+          L.polyline(sub, { color: '#f59e0b', weight: 7 + strength * 8, opacity: 0.20 + strength * 0.24, lineCap: 'round' }).addTo(groups.sediments);
+        }
+      }
+
+      // 4. Gráfico SVG de la línea de tiempo
+      function renderTimelineChart() {
+        const svg = document.getElementById('timelineSvg');
+        const W = 820, H = 175, padL = 44, padR = 20, padT = 18, padB = 32;
+        const plotW = W - padL - padR, plotH = H - padT - padB, maxY = 0.45;
+        const xAt = i => padL + (i / (TIMELINE.length - 1)) * plotW;
+        const yAt = v => padT + plotH - (Math.min(maxY, v) / maxY) * plotH;
+        const series = [
+          { key: 'sf', color: '#ef4444' },
+          { key: 'mapocho', color: '#f59e0b' },
+          { key: 'maipo', color: '#8b5cf6' },
+          { key: 'estuario', color: '#06b6d4' }
+        ];
+        const eventX = xAt(EVENT_INDEX), selX = xAt(activeDateIdx);
+        let html = '';
+        html += `<rect x="${padL}" y="${padT}" width="${eventX - padL}" height="${plotH}" fill="rgba(59,130,246,0.10)" />`;
+        html += `<rect x="${eventX}" y="${padT}" width="${W - padR - eventX}" height="${plotH}" fill="rgba(244,63,94,0.09)" />`;
+        [0, 0.15, 0.30, 0.45].forEach(v => {
+          const y = yAt(v);
+          html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#94a3b8" stroke-opacity="0.2" />`;
+          html += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="#94a3b8">${v.toFixed(2)}</text>`;
+        });
+        html += `<line x1="${eventX}" y1="${padT}" x2="${eventX}" y2="${H - padB}" stroke="#e11d48" stroke-width="2" stroke-dasharray="4 3" />`;
+        html += `<text x="${eventX + 5}" y="${padT + 12}" font-size="12" font-weight="700" fill="#fb7185">Evento (22 Nov)</text>`;
+        html += `<line x1="${selX}" y1="${padT}" x2="${selX}" y2="${H - padB}" stroke="#3b82f6" stroke-width="2" />`;
+        series.forEach(s => {
+          const d = TIMELINE.map((t, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(t[s.key]).toFixed(1)}`).join(' ');
+          html += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linecap="round" />`;
+        });
+        TIMELINE.forEach((t, i) => {
+          const cx = xAt(i), isSel = i === activeDateIdx;
+          if (i % 2 === 0 || isSel) {
+            html += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="${isSel ? '700' : '400'}" fill="${isSel ? '#f8fafc' : '#94a3b8'}">${t.label}</text>`;
+          }
+          series.forEach(s => {
+            html += `<circle cx="${cx}" cy="${yAt(t[s.key])}" r="${isSel ? 4.5 : 2.6}" fill="${s.color}" stroke="#0f172a" stroke-width="1" />`;
+          });
+          const colW = plotW / TIMELINE.length;
+          html += `<rect data-date-idx="${i}" x="${cx - colW / 2}" y="${padT}" width="${colW}" height="${plotH + 24}" fill="transparent" style="cursor:pointer" />`;
+        });
+        svg.innerHTML = html;
+      }
+
+      // 5. Sincronización de UI
+      function syncZoomUI() {
+        const z = map.getZoom();
+        document.getElementById('zoomSlider').value = String(z);
+        document.getElementById('zoomReadout').textContent = `Z${z}`;
+      }
+
+      function updatePointCard() {
+        const card = document.getElementById('pointCard');
+        const pt = KEY_POINTS.find(p => p.id === selectedPointId);
+        if (!pt) { card.classList.add('hidden'); return; }
+        card.classList.remove('hidden');
+        const frame = TIMELINE[activeDateIdx];
+        const ndti = frame[pt.zone];
+        const sed = pt.zone === 'estuario' ? +(frame.plume * 0.24).toFixed(2) : +(ndti * 0.45).toFixed(2);
+        document.getElementById('ptBadge').textContent = `Punto ${pt.id} · ${pt.badge}`;
+        document.getElementById('ptTitle').textContent = pt.name;
+        document.getElementById('ptDesc').textContent = pt.desc;
+        document.getElementById('ptNdti').textContent = `+${ndti.toFixed(2)}`;
+        document.getElementById('ptSed').textContent = sed.toFixed(2);
+        document.getElementById('ptCoord').textContent = `${pt.lat.toFixed(2)}, ${pt.lon.toFixed(2)}`;
+        document.querySelectorAll('.pt-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.pid) === selectedPointId));
+      }
+
+      function updateDateUI() {
+        const frame = TIMELINE[activeDateIdx];
+        document.getElementById('dateSlider').value = String(activeDateIdx);
+        const ph = frame.phase === 'pre' ? 'Pre-evento (Base)' : frame.phase === 'event' ? 'Evento inicio' : 'Post-evento';
+        document.getElementById('activeDateBadge').textContent = `${frame.date} · ${ph}`;
+        document.getElementById('timelinePhaseTag').textContent = frame.note;
+        updateDynamicLayers();
+        renderTimelineChart();
+        updatePointCard();
+      }
+
+      function buildSidebar() {
+        const lEl = document.getElementById('layersList');
+        LAYERS_DEF.forEach(l => {
+          const item = document.createElement('label');
+          item.className = 'layer-item';
+          item.innerHTML = `
+            <span class="layer-left">
+              <input type="checkbox" data-lid="${l.id}" ${layerState[l.id] ? 'checked' : ''} />
+              <span class="swatch" style="background:${l.color}"></span>
+              <span class="layer-name">${l.label}</span>
+            </span>
+            <span class="muted mono" style="font-size:11px;flex-shrink:0">${l.source}</span>
+          `;
+          lEl.appendChild(item);
+        });
+        lEl.addEventListener('change', e => {
+          const cb = e.target.closest('input[data-lid]');
+          if (!cb) return;
+          const id = cb.dataset.lid;
+          layerState[id] = cb.checked;
+          if (cb.checked) groups[id].addTo(map);
+          else map.removeLayer(groups[id]);
+        });
+
+        const pEl = document.getElementById('pointsList');
+        KEY_POINTS.forEach(pt => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'pt-btn';
+          b.dataset.pid = String(pt.id);
+          b.innerHTML = `<span style="display:flex;align-items:center;gap:7px;min-width:0"><span class="pt-num">${pt.id}</span><span class="layer-name">${pt.name}</span></span>`;
+          b.addEventListener('click', () => {
+            selectedPointId = pt.id;
+            map.flyTo([pt.lat, pt.lon], Math.max(map.getZoom(), 12), { duration: 0.7 });
+            updatePointCard();
+            buildRouteAndMarkers();
+          });
+          pEl.appendChild(b);
+        });
+      }
+
+      // 6. Eventos
+      document.getElementById('barZoomIn').addEventListener('click', () => map.zoomIn());
+      document.getElementById('barZoomOut').addEventListener('click', () => map.zoomOut());
+      document.getElementById('zoomSlider').addEventListener('input', e => map.setZoom(Number(e.target.value)));
+      map.on('zoomend', syncZoomUI);
+      map.on('mousemove', e => {
+        document.getElementById('cursorCoords').textContent = `Lat ${e.latlng.lat.toFixed(2)}°, Lon ${e.latlng.lng.toFixed(2)}°`;
+      });
+
+      document.querySelectorAll('[data-basemap]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.basemap;
+          if (mode === activeBasemap) return;
+          map.removeLayer(BASEMAPS[activeBasemap]);
+          activeBasemap = mode;
+          BASEMAPS[activeBasemap].addTo(map);
+          document.querySelectorAll('[data-basemap]').forEach(b => b.classList.toggle('active', b.dataset.basemap === mode));
+          const names = { mapa: 'Mapa', relieve: 'Relieve', satelital: 'Satelital' };
+          document.getElementById('legendModeTag').textContent = names[mode];
+        });
+      });
+
+      function setTramo(key) {
+        const t = TRAMOS[key];
+        if (!t) return;
+        document.querySelectorAll('.tramo-btn').forEach(b => b.classList.toggle('active', b.dataset.tramo === key));
+        map.flyTo(t.center, t.zoom, { duration: 0.7 });
+      }
+      document.querySelectorAll('.tramo-btn').forEach(b => b.addEventListener('click', () => setTramo(b.dataset.tramo)));
+      document.getElementById('resetAllBtn').addEventListener('click', () => setTramo('full'));
+      document.getElementById('closePointCard').addEventListener('click', () => {
+        selectedPointId = null;
+        updatePointCard();
+        buildRouteAndMarkers();
+      });
+
+      document.getElementById('dateSlider').addEventListener('input', e => {
+        activeDateIdx = Number(e.target.value);
+        updateDateUI();
+      });
+      document.getElementById('timelineSvg').addEventListener('click', e => {
+        const hit = e.target.closest('[data-date-idx]');
+        if (!hit) return;
+        activeDateIdx = Number(hit.dataset.dateIdx);
+        updateDateUI();
+      });
+
+      const playBtn = document.getElementById('playTimelineBtn');
+      playBtn.addEventListener('click', () => {
+        if (playTimer) {
+          clearInterval(playTimer); playTimer = null;
+          playBtn.textContent = '▶ Reproducir';
+        } else {
+          playBtn.textContent = '⏸ Pausar';
+          playTimer = setInterval(() => {
+            activeDateIdx = (activeDateIdx + 1) % TIMELINE.length;
+            updateDateUI();
+          }, 950);
+        }
+      });
+
+      document.getElementById('allLayersOn').addEventListener('click', () => {
+        LAYERS_DEF.forEach(l => {
+          layerState[l.id] = true;
+          groups[l.id].addTo(map);
+        });
+        document.querySelectorAll('#layersList input[data-lid]').forEach(cb => { cb.checked = true; });
+      });
+      document.getElementById('coreLayersOnly').addEventListener('click', () => {
+        LAYERS_DEF.forEach(l => {
+          layerState[l.id] = l.core;
+          if (l.core) groups[l.id].addTo(map);
+          else map.removeLayer(groups[l.id]);
+        });
+        document.querySelectorAll('#layersList input[data-lid]').forEach(cb => {
+          const def = LAYERS_DEF.find(x => x.id === cb.dataset.lid);
+          cb.checked = !!(def && def.core);
+        });
+      });
+
+      buildSidebar();
+      buildRouteAndMarkers();
+      syncZoomUI();
+      updateDateUI();
+    })();
+  </script>
+</body>
+</html>
